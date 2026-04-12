@@ -5,11 +5,11 @@
 """
 
 import csv
-import json
 import os
 import re
 import sys
-from datetime import datetime, timedelta
+import socket
+from datetime import datetime
 from urllib.request import urlopen, Request
 from urllib.error import URLError
 from html.parser import HTMLParser
@@ -28,7 +28,6 @@ class SSQDataParser(HTMLParser):
         self.current_cell = ""
         self.current_row = []
         self.rows = []
-        self.cell_count = 0
         
     def handle_starttag(self, tag, attrs):
         attrs_dict = dict(attrs)
@@ -40,7 +39,6 @@ class SSQDataParser(HTMLParser):
         elif self.in_table and tag == 'tr':
             self.in_row = True
             self.current_row = []
-            self.cell_count = 0
             
         elif self.in_row and tag in ['td', 'th']:
             self.in_cell = True
@@ -50,7 +48,6 @@ class SSQDataParser(HTMLParser):
         if self.in_cell and tag in ['td', 'th']:
             self.in_cell = False
             self.current_row.append(self.current_cell.strip())
-            self.cell_count += 1
             
         elif self.in_row and tag == 'tr':
             self.in_row = False
@@ -73,10 +70,13 @@ def fetch_latest_data():
     }
     
     try:
-        req = Request(url, headers=headers, timeout=30)
+        req = Request(url, headers=headers)
+        # 设置 socket 超时
+        socket.setdefaulttimeout(30)
         with urlopen(req) as response:
             html = response.read().decode('utf-8')
-            
+        socket.setdefaulttimeout(None)
+        
         parser = SSQDataParser()
         parser.feed(html)
         return parser.rows
